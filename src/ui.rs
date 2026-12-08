@@ -85,8 +85,8 @@ pub fn format_task<'a>(id: usize, task: &'a Task, now: &jiff::Timestamp) -> Form
 
     let end_str = if let Some(end_time) = end {
         let end_ts = jiff::Timestamp::from_second(end_time.timestamp()).unwrap();
-        let end_zoned = end_ts.to_zoned(jiff::tz::TimeZone::system());
-        let now_zoned = now.to_zoned(jiff::tz::TimeZone::system());
+        let end_zoned = end_ts.to_zoned_datetime(jiff::tz::TimeZone::system());
+        let now_zoned = now.to_zoned_datetime(jiff::tz::TimeZone::system());
         if end_zoned.date() == now_zoned.date() {
             format!("{:02}:{:02}", end_zoned.hour(), end_zoned.minute())
         } else {
