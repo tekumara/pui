@@ -961,8 +961,7 @@ impl LogState {
         use ratatui::widgets::{Paragraph, Wrap};
 
         let width = page_width.max(1);
-        let logs = self.logs.replace('\t', "        ");
-        let p = Paragraph::new(logs).wrap(Wrap { trim: false });
+        let p = Paragraph::new(ui::log_text(&self.logs)).wrap(Wrap { trim: false });
         p.line_count(width) as u16
     }
 
