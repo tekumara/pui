@@ -408,6 +408,70 @@ async fn test_ui_snapshot_remove_task() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn log_colors_and_styles_render_in_buffer() {
+    use ratatui::{
+        buffer::Buffer,
+        layout::Rect,
+        style::{Color, Modifier},
+        widgets::{Paragraph, Widget},
+    };
+
+    let text = ui::log_text(
+        "\x1b[1;31mred\x1b[0m plain\n\x1b[38;5;202;48;2;1;2;3mindexed\x1b[0m\n\x1b[38;2;4;5;6mrgb",
+    );
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 20, 3));
+    Paragraph::new(text).render(buffer.area, &mut buffer);
+    assert_eq!(buffer[(0, 0)].symbol(), "r");
+    assert_eq!(buffer[(0, 0)].fg, Color::Red);
+    assert!(buffer[(0, 0)].modifier.contains(Modifier::BOLD));
+    assert_eq!(buffer[(4, 0)].symbol(), "p");
+    assert_eq!(buffer[(4, 0)].fg, Color::Reset);
+    assert!(!buffer[(4, 0)].modifier.contains(Modifier::BOLD));
+    assert_eq!(buffer[(0, 1)].fg, Color::Indexed(202));
+    assert_eq!(buffer[(0, 1)].bg, Color::Rgb(1, 2, 3));
+    assert_eq!(buffer[(0, 2)].fg, Color::Rgb(4, 5, 6));
+}
+
+#[test]
+fn log_styles_survive_newlines_and_split_stream_chunks() {
+    use ratatui::style::Color;
+
+    let mut log = LogState::new(0);
+    log.logs.push_str("\x1b[3");
+    // Rendering an incomplete sequence must not fail; the next chunk completes it.
+    let _ = ui::log_text(&log.logs);
+    log.logs.push_str("2mgreen\nstill green\x1b[0m plain");
+    let text = ui::log_text(&log.logs);
+    assert_eq!(text.lines[0].to_string(), "green");
+    assert_eq!(text.lines[1].to_string(), "still green plain");
+    assert_eq!(text.lines[0].spans[0].style.fg, Some(Color::Green));
+    assert_eq!(text.lines[1].spans[0].style.fg, Some(Color::Green));
+}
+
+#[test]
+fn colored_log_wrapping_and_scrolling_match_plain_text() {
+    let mut plain = LogState::new(0);
+    plain.logs = "hello world\n\t你好 test\nlast line".into();
+    let mut colored = LogState::new(0);
+    colored.logs = "\x1b[31mhello\x1b[0m world\n\t\x1b[32m你好\x1b[0m test\nlast line".into();
+    for width in [1, 5, 10, 20] {
+        assert_eq!(
+            colored.visual_line_count(width),
+            plain.visual_line_count(width)
+        );
+        colored.update_autoscroll(2, width);
+        plain.update_autoscroll(2, width);
+        assert_eq!(colored.scroll_offset, plain.scroll_offset);
+    }
+    assert_eq!(ui::log_text("").to_string(), "");
+    assert_eq!(ui::log_text("a\tb").to_string(), "a        b");
+    assert_eq!(
+        ui::log_text("before\x1b[2Jafter").to_string(),
+        "beforeafter"
+    );
+}
+
 #[tokio::test]
 async fn test_ui_snapshot_log_view() -> Result<()> {
     let (state, task_ids, mut terminal, jiff_now) = setup_test_ui().await?;

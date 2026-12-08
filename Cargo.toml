@@ -6,6 +6,7 @@ default-run = "pui"
 
 [dependencies]
 ratatui = "0.30.0"
+ansi-to-tui = "8.0.1"
 crossterm = { version = "0.29.0", features = ["event-stream"] }
 tokio = { version = "1.52.3", features = ["full"] }
 anyhow = "1.0.102"

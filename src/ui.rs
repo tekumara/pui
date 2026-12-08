@@ -1,12 +1,13 @@
 use crate::SortField;
 use crate::config::CustomCommand;
+use ansi_to_tui::IntoText;
 use pueue_lib::state::State;
 use pueue_lib::task::{Task, TaskResult, TaskStatus};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Margin, Rect},
     style::{Color, Modifier, Style},
-    text::{Line, Span},
+    text::{Line, Span, Text},
     widgets::{
         Block, Borders, Cell, Clear, Paragraph, Row, Scrollbar, ScrollbarOrientation,
         ScrollbarState, Table, TableState, Wrap,
@@ -222,6 +223,14 @@ pub(crate) fn help_modal_line_count(
     line_count
 }
 
+/// Use the same visible text for rendering and scroll calculations. Parse the full
+/// accumulated log so styles (and escape sequences) can span stream chunks.
+pub(crate) fn log_text(logs: &str) -> Text<'static> {
+    // Preserve the log viewer's existing fixed-width tab expansion.
+    let logs = logs.replace('\t', "        ");
+    logs.into_text().unwrap_or_else(|_| Text::raw(logs))
+}
+
 pub fn draw(f: &mut Frame, ui_state: &mut UiState) {
     if let Some((logs, scroll_offset)) = ui_state.log_view {
         let size = f.area();
@@ -229,9 +238,7 @@ pub fn draw(f: &mut Frame, ui_state: &mut UiState) {
             .borders(Borders::ALL)
             .title(" Task Log (Esc to close) ");
 
-        // default tab stop width in terminals is typically 8 characters
-        let logs = logs.replace('\t', "        ");
-        let p = Paragraph::new(logs)
+        let p = Paragraph::new(log_text(logs))
             .block(block)
             .wrap(Wrap { trim: false })
             .scroll((scroll_offset, 0)); // (y, x)
